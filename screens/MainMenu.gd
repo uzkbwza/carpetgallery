@@ -38,18 +38,6 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("primary"):
 		choose(selected)
 
-## click or tap an item to pick it
-func _input(event: InputEvent) -> void:
-	if !is_processing() or !(event is InputEventMouseButton) or !event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
-		return
-	for i in items.size():
-		var label: Label = items[i].get_node("Label")
-		if label.get_global_rect().grow(3).has_point(label.get_global_mouse_position()):
-			item_selected = i
-			pointer.position.y = items[i].position.y
-			choose(items[i])
-			return
-
 func choose(selected) -> void:
 	%Blip.play()
 	set_process(false)
