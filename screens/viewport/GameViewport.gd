@@ -14,7 +14,16 @@ func take_screenshot() -> Texture2D:
 	var filename = "[%s, %s]" % [PersistentData.player_room_coords_2d.x, PersistentData.player_room_coords_2d.y]
 	if OS.get_name() == "Web":
 		var buf = image.save_png_to_buffer()
-		JavaScriptBridge.download_buffer(buf, filename + ".png")
+		_download_when_released(buf, filename + ".png")
 	else:
 		image.save_png(dir.path_join(filename + ".png")) # TODO: 3d
 	return tex
+
+## web: the browser's download can pull focus away from the game. if that
+## happens while the screenshot key is still down, its release never arrives,
+## the key counts as held, and the next press does nothing. so wait for the release
+func _download_when_released(buf: PackedByteArray, filename: String) -> void:
+	var deadline := Time.get_ticks_msec() + 1500
+	while Input.is_action_pressed("tertiary") and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	JavaScriptBridge.download_buffer(buf, filename)

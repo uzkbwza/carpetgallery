@@ -147,6 +147,7 @@ render_target_update_mode = 4
 unique_name_in_owner = true
 
 [node name="Panel2" type="PanelContainer" parent="."]
+visible = false
 layout_mode = 2
 offset_top = 176.0
 offset_right = 240.0
