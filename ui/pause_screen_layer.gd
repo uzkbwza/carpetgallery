@@ -45,6 +45,19 @@ func open_menu_screen():
 		exit_requested.emit()
 
 
+## the map opens by itself, glides over to the room and enters it. takes no input
+func travel_animation(coords: Vector3i) -> void:
+	menu_open = true
+	player.get_component(PlayerControlComponent).busy = true
+	room_browser.locked = true
+	await get_tree().create_timer(0.3).timeout
+	animation_player.play("Pause")
+	await get_tree().create_timer(0.3).timeout
+	room_browser.shift_to(Vector2i(coords.x, coords.y))
+	await get_tree().create_timer(0.3).timeout
+	room_browser.enter_selected_room()
+	room_browser.locked = false
+
 func _on_room_browser_exit():
 	menu_open = false
 	player.get_component(PlayerControlComponent).busy = false

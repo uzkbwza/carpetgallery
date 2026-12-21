@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+<title>carpet gallery</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body {
+	display: flex; flex-direction: column;
+	touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+#game { border: 0; display: block; width: 100%; flex: 1; min-height: 0; }
+#pad { display: none; }
+
+/* touch screens: always laid out sideways. game in the middle, controls either side.
+   an upright phone gets the whole thing drawn rotated (.rot), so you just turn the phone */
+body.touch {
+	position: fixed; left: 0; top: 0; width: var(--lw); height: var(--lh);
+	flex-direction: row; justify-content: center; align-items: center;
+}
+body.touch.rot { left: var(--lh); transform-origin: top left; transform: rotate(90deg); }
+body.touch #game { flex: none; width: var(--gw); height: var(--gh); }
+body.touch #pad { display: block; position: absolute; inset: 0; pointer-events: none; --c: #2a2a2a; --on: #8a8a8a; }
+body.touch #pad > * { pointer-events: auto; }
+#move, #btns { position: absolute; top: 50%; transform: translateY(-50%); width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
+#move { left: calc(var(--u) * 3); }
+/* joystick while walking, d-pad everywhere else */
+#stick { position: absolute; inset: 0; border-radius: 50%; background: #161616; }
+#knob { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: var(--c); }
+#move.on #knob { background: var(--on); }
+#cross i { position: absolute; background: var(--c); }
+#cross .u, #cross .d { left: 34%; width: 32%; height: 36%; }
+#cross .l, #cross .r { top: 34%; height: 32%; width: 36%; }
+#cross .u { top: 0; } #cross .d { bottom: 0; } #cross .l { left: 0; } #cross .r { right: 0; }
+#cross .m { left: 34%; top: 34%; width: 32%; height: 32%; }
+#cross i.on { background: var(--on); }
+body.walk #cross, body:not(.walk) #stick { display: none; }
+
+#btns { right: calc(var(--u) * 3); }
+#pad b {
+	position: absolute; background: var(--c); color: #888;
+	display: flex; align-items: center; justify-content: center;
+	font: calc(var(--u) * 3.6) monospace; border-radius: calc(var(--u) * 5);
+}
+#pad b.on { background: var(--on); color: #000; }
+#pad b:empty { opacity: 0.35; }
+#btns b { border-radius: 50%; width: calc(var(--u) * 22); height: calc(var(--u) * 22); }
+#btns [data-k=z] { right: 0; bottom: 0; }
+#btns [data-k=x] { left: 0; top: 0; }
+#pause { right: calc(var(--u) * 3); top: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 12); }
+#shot { right: calc(var(--u) * 3); bottom: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 9); }
+#close { left: calc(var(--u) * 3); top: calc(var(--u) * 4); width: calc(var(--u) * 12); height: calc(var(--u) * 12); font-size: calc(var(--u) * 6); }
+#full { left: calc(var(--u) * 17); top: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 12); }
+#pad [hidden] { display: none; }
+#toast {
+	position: absolute; left: 50%; bottom: calc(var(--u) * 4); transform: translateX(-50%);
+	padding: calc(var(--u) * 2) calc(var(--u) * 4); border-radius: calc(var(--u) * 3);
+	background: #ddd; color: #000; font: calc(var(--u) * 4) monospace; white-space: nowrap;
+	opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<iframe id="game" title="carpet gallery" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+<div id="pad">
+	<b id="close" hidden>×</b>
+	<b id="full" hidden>fullscreen</b>
+	<b id="pause" data-k="menu">pause</b>
+	<b id="shot" data-k="c">screenshot</b>
+	<div id="move">
+		<div id="stick"><div id="knob"></div></div>
+		<div id="cross"><i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><i class="m"></i></div>
+	</div>
+	<div id="btns"><b data-k="x"></b><b data-k="z"></b></div>
+	<div id="toast"></div>
+</div>
+<script>
+(function () {
+	const BUILD = '__BUILD__';
+	const params = new URLSearchParams(location.search);
+	const touch = params.has('touch') || matchMedia('(pointer: coarse)').matches;
+	const frame = document.getElementById('game');
+	frame.src = BUILD + '.html' + location.search;
+	frame.addEventListener('load', () => frame.focus());
+	addEventListener('focus', () => frame.focus());
+	if (!touch) return;
+	document.body.classList.add('touch');
+
+	let rot = false;
+	function layout() {
+		const w = innerWidth, h = innerHeight;
+		rot = h > w;
+		const lw = Math.max(w, h), lh = Math.min(w, h);
+		const gw = Math.min(lh * 240 / 176, lw * 0.6), gh = gw * 176 / 240;
+		const side = (lw - gw) / 2;
+		const st = document.body.style;
+		st.setProperty('--lw', lw + 'px'); st.setProperty('--lh', lh + 'px');
+		st.setProperty('--gw', gw + 'px'); st.setProperty('--gh', gh + 'px');
+		st.setProperty('--u', Math.min(side / 46, lh / 62) + 'px');
+		document.body.classList.toggle('rot', rot);
+	}
+	layout();
+	addEventListener('resize', layout);
+
+	// inside a page that filled the screen with us: a way back out
+	const close = document.getElementById('close');
+	if (parent !== window) {
+		close.hidden = false;
+		close.addEventListener('click', () => parent.postMessage({ type: 'game-player-close' }, location.origin));
+	}
+
+	// fullscreen: the real thing where the browser has it. iphones don't give
+	// pages one: there the way is a home screen icon, which opens with no bars
+	const full = document.getElementById('full');
+	const toast = document.getElementById('toast');
+	let host = document;
+	try { if (parent !== window) host = parent.document; } catch (e) {}
+	const root = host.documentElement;
+	const canFull = root.requestFullscreen || root.webkitRequestFullscreen;
+	const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+	full.hidden = standalone;
+	full.addEventListener('click', () => {
+		if (!canFull) {
+			toast.textContent = 'share → add to home screen';
+			toast.classList.add('show');
+			setTimeout(() => toast.classList.remove('show'), 3500);
+		} else if (host.fullscreenElement || host.webkitFullscreenElement) {
+			(host.exitFullscreen || host.webkitExitFullscreen).call(host);
+		} else {
+			Promise.resolve(canFull.call(root))
+				.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+				.catch(() => {});
+		}
+	});
+
+	const KEYS = {
+		left: ['ArrowLeft', 'ArrowLeft', 37], right: ['ArrowRight', 'ArrowRight', 39],
+		up: ['ArrowUp', 'ArrowUp', 38], down: ['ArrowDown', 'ArrowDown', 40],
+		z: ['KeyZ', 'z', 90], x: ['KeyX', 'x', 88], c: ['KeyC', 'c', 67], menu: ['Escape', 'Escape', 27],
+	};
+	const held = new Set();
+
+	function send(type, name) {
+		const win = frame.contentWindow;
+		const canvas = win && win.document.getElementById('canvas');
+		if (!canvas) return;
+		const k = KEYS[name];
+		canvas.dispatchEvent(new win.KeyboardEvent(type, {
+			code: k[0], key: k[1], keyCode: k[2], which: k[2], bubbles: true, cancelable: true,
+		}));
+	}
+	function set(name, down) {
+		if (down === held.has(name)) return;
+		if (down) { held.add(name); send('keydown', name); } else { held.delete(name); send('keyup', name); }
+	}
+
+	// buttons
+	document.querySelectorAll('[data-k]').forEach((el) => {
+		const name = el.dataset.k;
+		const up = () => { el.classList.remove('on'); set(name, false); };
+		el.addEventListener('pointerdown', (e) => {
+			e.preventDefault();
+			try { el.setPointerCapture(e.pointerId); } catch (err) {}
+			el.classList.add('on');
+			set(name, true);
+		});
+		el.addEventListener('pointerup', up);
+		el.addEventListener('pointercancel', up);
+		el.addEventListener('lostpointercapture', up);
+	});
+
+	// left thumb: a joystick while walking (window.carpetStick in the game:
+	// direction and how hard it's pushed), a d-pad sending arrow keys otherwise
+	const pad = document.getElementById('move');
+	const knob = document.getElementById('knob');
+	const arms = { up: pad.querySelector('.u'), down: pad.querySelector('.d'), left: pad.querySelector('.l'), right: pad.querySelector('.r') };
+	const names = ['up', 'down', 'left', 'right'];
+	let mode = '';
+	function stick(x, y) {
+		const win = frame.contentWindow;
+		if (win && win.carpetStick) win.carpetStick(x, y);
+	}
+	let last = null;
+	function move(e) {
+		last = e;
+		const r = pad.getBoundingClientRect();
+		let x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+		if (rot) [x, y] = [y, -x];
+		const len = Math.hypot(x, y);
+		if (mode === 'walk') {
+			if (len < 0.08) { knob.style.transform = ''; stick(0, 0); return; }
+			const reach = Math.min(len, 0.4);
+			knob.style.transform = 'translate(' + (x / len * reach * 250) + '%,' + (y / len * reach * 250) + '%)';
+			const push = Math.max(0.25, Math.min(1, (len - 0.08) / 0.3));
+			stick(x / len * push, y / len * push);
+			return;
+		}
+		const on = { up: false, down: false, left: false, right: false };
+		if (len >= 0.1) {
+			const a = Math.atan2(y, x) * 180 / Math.PI; // 0 = right, 90 = down
+			on.right = a > -67.5 && a < 67.5;
+			on.down = a > 22.5 && a < 157.5;
+			on.left = a > 112.5 || a < -112.5;
+			on.up = a > -157.5 && a < -22.5;
+		}
+		names.forEach((name) => { arms[name].classList.toggle('on', on[name]); set(name, on[name]); });
+	}
+	let finger = null;
+	function quiet() {
+		knob.style.transform = '';
+		stick(0, 0);
+		names.forEach((name) => { arms[name].classList.remove('on'); set(name, false); });
+	}
+	function rest() {
+		finger = null;
+		last = null;
+		pad.classList.remove('on');
+		quiet();
+	}
+	pad.addEventListener('pointerdown', (e) => {
+		e.preventDefault();
+		finger = e.pointerId;
+		try { pad.setPointerCapture(finger); } catch (err) {}
+		pad.classList.add('on');
+		move(e);
+	});
+	pad.addEventListener('pointermove', (e) => { if (e.pointerId === finger) move(e); });
+	const lift = (e) => { if (e.pointerId === finger) rest(); };
+	pad.addEventListener('pointerup', lift);
+	pad.addEventListener('pointercancel', lift);
+	pad.addEventListener('lostpointercapture', lift);
+
+	// the game says what's going on (window.carpetMode): the two buttons are
+	// named for what they do right now
+	const LABELS = {
+		walk: ['interact', 'map'], talk: ['next', ''], menu: ['select', 'back'], title: ['select', ''],
+	};
+	const zb = document.querySelector('[data-k=z]'), xb = document.querySelector('[data-k=x]');
+	function setMode(next) {
+		if (next === mode || !LABELS[next]) return;
+		quiet();
+		mode = next;
+		document.body.classList.toggle('walk', mode === 'walk');
+		zb.textContent = LABELS[mode][0];
+		xb.textContent = LABELS[mode][1];
+		// a thumb still down carries on in the new mode
+		if (finger !== null && last) move(last);
+	}
+	setMode('title');
+	setInterval(() => {
+		const win = frame.contentWindow;
+		setMode((win && win.carpetMode) || 'title');
+	}, 80);
+
+	const releaseAll = () => { rest(); [...held].forEach((name) => set(name, false)); document.querySelectorAll('.on').forEach((el) => el.classList.remove('on')); };
+	document.addEventListener('visibilitychange', releaseAll);
+	document.addEventListener('contextmenu', (e) => e.preventDefault());
+})();
+</script>
+</body>
+</html>

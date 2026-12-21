@@ -43,11 +43,13 @@ func _process(delta: float) -> void:
 func update_sprite_parent():
 	if !is_instance_valid(sprite):
 		sprite = Sprite2D.new()
-	var sprite_parent = sprite.get_parent()
-	if sprite.get_parent() != object.map:
+	var map = object.map
+	if map == null:
+		return
+	if sprite.get_parent() != map:
 		if sprite.get_parent() != null:
 			sprite.get_parent().remove_child.call_deferred(sprite)
-		object.map.add_child.call_deferred(sprite)
+		map.add_child.call_deferred(sprite)
 
 func on_area_entered(area):
 	overlapping.append(area)

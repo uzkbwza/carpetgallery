@@ -13,7 +13,9 @@ func _ready():
 	
 func _on_frame_changed():
 	if sprite.animation == "Move" and sprite.frame == 1:
-		footstep_node.stream = object.room.footstep_sound
+		# only when it changes: setting a stream cuts off steps still ringing
+		if footstep_node.stream != object.room.footstep_sound:
+			footstep_node.stream = object.room.footstep_sound
 
 		#footstep_node.stop()
 		footstep_node.play.call_deferred()

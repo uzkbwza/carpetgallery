@@ -153,8 +153,9 @@ var seed: int = 0
 func _ready() -> void:
 	super._ready()
 	update_positions()
-	wall_tiles.visible = !Config.hide_border
-	Config.hide_border_setting_changed.connect(func(): wall_tiles.visible = !PersistentData.hide_border)
+	if not Engine.is_editor_hint():
+		wall_tiles.visible = !Config.hide_border
+		Config.hide_border_setting_changed.connect(func(): wall_tiles.visible = !Config.hide_border)
 	#tile_map_layer.clear()
 
 func _process(delta: float) -> void:
@@ -167,7 +168,7 @@ func _test_generate() -> void:
 		#return
 	
 	generate(randi())
-	
+
 func generate(seed=null) -> void:
 	generated = true
 	
@@ -682,14 +683,11 @@ func get_non_noise_pattern_weights() -> Dictionary:
 	}
 	
 func random_noise_pattern(rng: BetterRng) -> Callable:
-	return rng.choose([
-			pattern_noise.bind(noise_1),
-			pattern_noise.bind(noise_2),
-			pattern_noise.bind(noise_3),
-			pattern_noise.bind(noise_4),
-			pattern_noise.bind(noise_5),
-			pattern_noise.bind(noise_6),
-	])
+	# must be a lambda, not pattern_noise.bind(noise): since godot 4.5ish, bound
+	# callables of the same method compare equal, so they'd collapse into one
+	# key in the pattern weight dictionaries and change generation.
+	var noise: FastNoiseLite = random_noise(rng)
+	return func(x: int, y: int) -> int: return pattern_noise(x, y, noise)
 
 func random_noise(rng: BetterRng) -> FastNoiseLite:
 	return rng.choose([

@@ -27,11 +27,15 @@ func _physics_process(delta):
 	if Input.is_action_just_pressed("tertiary"):
 		screenshot_intent.emit()
 
+	TouchStick.set_mode("talk" if dialogue_box.active else "menu" if busy else "walk")
+
 	if dialogue_box.active:
 		intent.reset()
 		return
 
 	intent.move_dir = Utils.bools_to_vector2(Input.is_action_pressed("move_left"), Input.is_action_pressed("move_right"), Input.is_action_pressed("move_up"), Input.is_action_pressed("move_down")).normalized()
+	if TouchStick.vector != Vector2.ZERO:
+		intent.move_dir = TouchStick.vector
 	intent.aim_global = get_global_mouse_position()
 	intent.interact = Input.is_action_just_pressed("primary") if interact_timer.is_stopped() else false
 

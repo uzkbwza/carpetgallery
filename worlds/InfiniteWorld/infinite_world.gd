@@ -124,6 +124,15 @@ func setup_lobby() -> void:
 	tp_to_room.call_deferred(lobby)
 	#player.global_position = PersistentData.player_room_position
 	lobby.on_player_entered.call_deferred()
+	if BotMode.enabled:
+		BotMode.capture(self)
+		return
+	if RoomLink.pending != null:
+		# build the linked room now, while the screen is still black, so the
+		# travel doesn't hitch in the middle
+		initialize_room(RoomInfo.coords_to_name(RoomLink.pending)).generate()
+		pause_screen_layer.travel_animation(RoomLink.pending)
+		RoomLink.pending = null
 	await get_tree().create_timer(0.25).timeout
 	save_memory_screenshot()
 

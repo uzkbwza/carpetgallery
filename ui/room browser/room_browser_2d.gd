@@ -45,6 +45,9 @@ var closing = true
 
 var receiving_input = true
 
+## ignores all input while true (the map is being driven by travel_animation)
+var locked = false
+
 var force_camera_focus = null
 
 var holding = false
@@ -129,7 +132,7 @@ func _process(delta: float) -> void:
 	
 	room_options.position = cell_to_world(current_coord)
 	
-	if receiving_input:
+	if receiving_input and !locked:
 		var move_dir = Utils.bools_to_vector2i(Input.is_action_just_pressed("move_left"), Input.is_action_just_pressed("move_right"), Input.is_action_just_pressed("move_up"), Input.is_action_just_pressed("move_down"))
 		move_dir.y *= -1
 		if move_dir:
@@ -186,6 +189,11 @@ func select_room():
 	var selection = await map_options.option_selected
 	process_map_options_selection(selection)
 	map_options_active = false
+
+func enter_selected_room():
+	%Blip6.play()
+	fast_travel_initiated.emit(get_3d_coords(), false)
+	exit.emit()
 
 func process_room_options_selection(selection: String):
 	match selection:

@@ -117,6 +117,11 @@ func _enter_tree():
 		dbg_history_function = dbg_disabled_history
 		set_process(false)
 
+func _exit_tree():
+	if EngineDebugger.has_profiler("main"):
+		EngineDebugger.profiler_enable("main", false)
+		EngineDebugger.unregister_profiler("main")
+
 func _process(delta):
 	for time_array in times:
 		var total_time = 0

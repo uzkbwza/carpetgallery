@@ -27,15 +27,18 @@ var fx = ObjectFx.new(self)
 
 var auto_setup_components = true
 
-var map: BaseMap:
+# untyped on purpose: the parent is usually a BaseMap/RandomRoom, but generated
+# objects sit under the room's Objects marker and the player briefly sits under
+# the world. godot 4.4 didn't check the getter's return type, newer versions do.
+var map:
 	get:
 		return get_parent()
 
-var room: RandomRoom:
+var room:
 	get:
 		return map
 
-var world: World:
+var world:
 	get:
 		return map.get_parent().get_parent()
 
