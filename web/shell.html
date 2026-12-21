@@ -139,7 +139,9 @@ body.nums #cross, body.nums #stick, body.text #cross, body.text #stick { display
 
 	// inside a page that filled the screen with us: a way back out
 	const close = document.getElementById('close');
-	if (parent !== window) {
+	let framed = false;
+	try { framed = parent !== window && !!parent.document; } catch (e) {} // not on someone else's page (itch)
+	if (framed) {
 		close.hidden = false;
 		close.addEventListener('click', () => parent.postMessage({ type: 'game-player-close' }, location.origin));
 	}
