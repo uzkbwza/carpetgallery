@@ -38,10 +38,11 @@ body.touch #pad > * { pointer-events: auto; }
 #cross i.on { background: var(--on); }
 body.walk #cross, body:not(.walk) #stick { display: none; }
 /* typing room numbers: a number pad where the thumb control was */
-#nums { display: none; position: absolute; inset: 0; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: calc(var(--u) * 1); }
+#nums { display: none; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: min(calc(var(--lh) * 0.9), calc(var(--u) * 64)); grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: calc(var(--u) * 1); }
 #pad #nums b { position: static; font-size: calc(var(--u) * 5); border-radius: calc(var(--u) * 2); }
 #pad #nums [data-t=" "] { grid-column: span 4; }
 body.nums #nums { display: grid; }
+body.nums #close, body.nums #full { display: none; }
 /* typing a name: a real text box, so the phone's own keyboard comes up */
 #name {
 	display: none; position: absolute; left: 50%; top: calc(var(--u) * 4); transform: translateX(-50%);
@@ -71,7 +72,7 @@ body.nums #cross, body.nums #stick, body.text #cross, body.text #stick { display
 #btns [data-k=z] { right: 0; top: 0; }
 #btns [data-k=x] { left: 0; bottom: 0; }
 #pause { right: calc(var(--u) * 3); top: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 12); }
-#shot { right: calc(var(--u) * 3); bottom: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 9); }
+#shot { right: calc(var(--u) * 3); bottom: calc(var(--u) * 9); width: calc(var(--u) * 26); height: calc(var(--u) * 9); }
 #close { left: calc(var(--u) * 3); top: calc(var(--u) * 4); width: calc(var(--u) * 12); height: calc(var(--u) * 12); font-size: calc(var(--u) * 6); }
 #full { left: calc(var(--u) * 17); top: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 12); }
 #pad [hidden] { display: none; }
