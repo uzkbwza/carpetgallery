@@ -26,4 +26,8 @@ func _download_when_released(buf: PackedByteArray, filename: String) -> void:
 	var deadline := Time.get_ticks_msec() + 1500
 	while Input.is_action_pressed("tertiary") and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
+	# on phones the page around the game takes it, so it can go to the photo library
+	var js := "(function(){try{if(parent.carpetShot){parent.carpetShot('%s','%s');return true}}catch(e){}return false})()"
+	if JavaScriptBridge.eval(js % [Marshalls.raw_to_base64(buf), filename], true):
+		return
 	JavaScriptBridge.download_buffer(buf, filename)

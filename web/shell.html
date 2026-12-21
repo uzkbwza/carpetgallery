@@ -37,6 +37,27 @@ body.touch #pad > * { pointer-events: auto; }
 #cross .m { left: 34%; top: 34%; width: 32%; height: 32%; }
 #cross i.on { background: var(--on); }
 body.walk #cross, body:not(.walk) #stick { display: none; }
+/* typing room numbers: a number pad where the thumb control was */
+#nums { display: none; position: absolute; inset: 0; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: calc(var(--u) * 1); }
+#pad #nums b { position: static; font-size: calc(var(--u) * 5); border-radius: calc(var(--u) * 2); }
+#pad #nums [data-t=" "] { grid-column: span 4; }
+body.nums #nums { display: grid; }
+/* typing a name: a real text box, so the phone's own keyboard comes up */
+#name {
+	display: none; position: absolute; left: 50%; top: calc(var(--u) * 4); transform: translateX(-50%);
+	width: calc(var(--gw) * 0.8); padding: calc(var(--u) * 2); box-sizing: border-box;
+	background: #ddd; color: #000; border: 0; border-radius: calc(var(--u) * 2); outline: 0;
+	font: max(16px, calc(var(--u) * 4)) monospace; text-align: center;
+}
+body.text #name { display: block; }
+/* on an upright phone the keyboard comes up upright, so while naming the game
+   is drawn upright too (.up): game on top, the box and go/back under it */
+body.touch.up { flex-direction: column; justify-content: flex-start; }
+body.up #pad > * { display: none; }
+body.up #pad #name { display: block; top: calc(var(--gh) + var(--u) * 3); width: 90%; }
+body.up #pad #btns { display: block; left: 5%; right: 5%; width: auto; top: calc(var(--gh) + var(--u) * 16); height: calc(var(--u) * 10); transform: none; }
+body.up #pad #btns b { width: 48%; height: 100%; border-radius: calc(var(--u) * 3); }
+body.nums #cross, body.nums #stick, body.text #cross, body.text #stick { display: none; }
 
 #btns { right: calc(var(--u) * 3); }
 #pad b {
@@ -47,8 +68,8 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 #pad b.on { background: var(--on); color: #000; }
 #pad b:empty { opacity: 0.35; }
 #btns b { border-radius: 50%; width: calc(var(--u) * 22); height: calc(var(--u) * 22); }
-#btns [data-k=z] { right: 0; bottom: 0; }
-#btns [data-k=x] { left: 0; top: 0; }
+#btns [data-k=z] { right: 0; top: 0; }
+#btns [data-k=x] { left: 0; bottom: 0; }
 #pause { right: calc(var(--u) * 3); top: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 12); }
 #shot { right: calc(var(--u) * 3); bottom: calc(var(--u) * 4); width: calc(var(--u) * 26); height: calc(var(--u) * 9); }
 #close { left: calc(var(--u) * 3); top: calc(var(--u) * 4); width: calc(var(--u) * 12); height: calc(var(--u) * 12); font-size: calc(var(--u) * 6); }
@@ -61,6 +82,10 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	opacity: 0; transition: opacity 0.2s; pointer-events: none;
 }
 #toast.show { opacity: 1; }
+#snap {
+	position: absolute; left: 50%; bottom: calc(var(--u) * 4); transform: translateX(-50%);
+	height: calc(var(--gh) * 0.3); border: calc(var(--u) * 0.6) solid #ddd; image-rendering: pixelated;
+}
 </style>
 </head>
 <body>
@@ -73,9 +98,12 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	<div id="move">
 		<div id="stick"><div id="knob"></div></div>
 		<div id="cross"><i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><i class="m"></i></div>
+		<div id="nums"><b data-t="1">1</b><b data-t="2">2</b><b data-t="3">3</b><b data-t="back">⌫</b><b data-t="4">4</b><b data-t="5">5</b><b data-t="6">6</b><b data-t="-">−</b><b data-t="7">7</b><b data-t="8">8</b><b data-t="9">9</b><b data-t="0">0</b><b data-t=" ">space</b></div>
 	</div>
 	<div id="btns"><b data-k="x"></b><b data-k="z"></b></div>
 	<div id="toast"></div>
+	<img id="snap" alt="" hidden>
+	<input id="name" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 </div>
 <script>
 (function () {
@@ -85,18 +113,22 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	const frame = document.getElementById('game');
 	frame.src = BUILD + '.html' + location.search;
 	frame.addEventListener('load', () => frame.focus());
-	addEventListener('focus', () => frame.focus());
+	let mode = '';
+	addEventListener('focus', () => { if (mode !== 'text') frame.focus(); });
 	if (!touch) return;
 	document.body.classList.add('touch');
 
 	let rot = false;
-	function layout() {
+	function layout(now) {
+		if (mode === 'text' && now !== true) return; // the keyboard squeezes the page: hold still
 		const w = innerWidth, h = innerHeight;
-		rot = h > w;
-		const lw = Math.max(w, h), lh = Math.min(w, h);
-		const gw = Math.min(lh * 240 / 176, lw * 0.6), gh = gw * 176 / 240;
-		const side = (lw - gw) / 2;
+		const up = mode === 'text' && h > w;
+		rot = h > w && !up;
+		const lw = up ? w : Math.max(w, h), lh = up ? h : Math.min(w, h);
+		const gw = up ? w : Math.min(lh * 240 / 176, lw * 0.6), gh = gw * 176 / 240;
+		const side = up ? w * 46 / 60 : (lw - gw) / 2;
 		const st = document.body.style;
+		document.body.classList.toggle('up', up);
 		st.setProperty('--lw', lw + 'px'); st.setProperty('--lh', lh + 'px');
 		st.setProperty('--gw', gw + 'px'); st.setProperty('--gh', gh + 'px');
 		st.setProperty('--u', Math.min(side / 46, lh / 62) + 'px');
@@ -160,12 +192,15 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	// buttons
 	document.querySelectorAll('[data-k]').forEach((el) => {
 		const name = el.dataset.k;
-		const up = () => { el.classList.remove('on'); set(name, false); };
+		const up = () => { el.classList.remove('on'); set(name, false); set('menu', name === 'x' ? false : held.has('menu')); };
 		el.addEventListener('pointerdown', (e) => {
 			e.preventDefault();
 			try { el.setPointerCapture(e.pointerId); } catch (err) {}
 			el.classList.add('on');
-			set(name, true);
+			// while typing numbers the two buttons are go and back
+			if (typing() && name === 'z') type('enter');
+			else if (typing() && name === 'x') set('menu', true);
+			else set(name, true);
 		});
 		el.addEventListener('pointerup', up);
 		el.addEventListener('pointercancel', up);
@@ -178,14 +213,34 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	const knob = document.getElementById('knob');
 	const arms = { up: pad.querySelector('.u'), down: pad.querySelector('.d'), left: pad.querySelector('.l'), right: pad.querySelector('.r') };
 	const names = ['up', 'down', 'left', 'right'];
-	let mode = '';
 	function stick(x, y) {
 		const win = frame.contentWindow;
 		if (win && win.carpetStick) win.carpetStick(x, y);
 	}
+	const typing = () => mode === 'nums' || mode === 'text';
+	function type(key, value) {
+		const win = frame.contentWindow;
+		if (win && win.carpetType) win.carpetType(key, value);
+	}
+	const nameBox = document.getElementById('name');
+	nameBox.addEventListener('input', () => type('set', nameBox.value));
+	nameBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); type('enter'); } });
+	document.querySelectorAll('[data-t]').forEach((el) => {
+		const up = () => el.classList.remove('on');
+		el.addEventListener('pointerdown', (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			el.classList.add('on');
+			type(el.dataset.t);
+		});
+		el.addEventListener('pointerup', up);
+		el.addEventListener('pointercancel', up);
+		el.addEventListener('pointerleave', up);
+	});
 	let last = null;
 	function move(e) {
 		last = e;
+		if (typing()) return;
 		const r = pad.getBoundingClientRect();
 		let x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
 		if (rot) [x, y] = [y, -x];
@@ -236,7 +291,7 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	// the game says what's going on (window.carpetMode): the two buttons are
 	// named for what they do right now
 	const LABELS = {
-		walk: ['interact', 'map'], talk: ['next', ''], menu: ['select', 'back'], title: ['select', ''],
+		walk: ['interact', 'map'], talk: ['next', ''], menu: ['select', 'back'], title: ['select', ''], nums: ['go', 'back'], text: ['go', 'back'],
 	};
 	const zb = document.querySelector('[data-k=z]'), xb = document.querySelector('[data-k=x]');
 	function setMode(next) {
@@ -244,6 +299,11 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 		quiet();
 		mode = next;
 		document.body.classList.toggle('walk', mode === 'walk');
+		document.body.classList.toggle('nums', mode === 'nums');
+		document.body.classList.toggle('text', mode === 'text');
+		nameBox.value = '';
+		layout(true);
+		if (mode === 'text') nameBox.focus(); else nameBox.blur();
 		zb.textContent = LABELS[mode][0];
 		xb.textContent = LABELS[mode][1];
 		// a thumb still down carries on in the new mode
@@ -253,7 +313,48 @@ body.walk #cross, body:not(.walk) #stick { display: none; }
 	setInterval(() => {
 		const win = frame.contentWindow;
 		setMode((win && win.carpetMode) || 'title');
+		// the engine keeps pulling focus into its own hidden text catcher while
+		// a text box is open in the game, which would close the phone keyboard
+		const ime = win && win.document.querySelector('.ime');
+		if (ime && !ime.dataset.still) { ime.dataset.still = '1'; ime.focus = () => {}; }
 	}, 80);
+
+	// screenshots: the game hands the picture over (window.carpetShot) and it
+	// goes to the share sheet, which is the way into the photo library. if the
+	// browser wants a tap first, the picture waits on screen for one
+	const snap = document.getElementById('snap');
+	let shotFile = null, snapTimer = 0;
+	function save(file) {
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(file);
+		a.download = file.name;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+	}
+	function offer() {
+		clearTimeout(snapTimer);
+		URL.revokeObjectURL(snap.src);
+		snap.src = URL.createObjectURL(shotFile);
+		snap.hidden = false;
+		snapTimer = setTimeout(() => { snap.hidden = true; }, 8000);
+	}
+	function share(file, again) {
+		if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { save(file); return; }
+		navigator.share({ files: [file] }).catch((err) => {
+			if (again && err && err.name === 'NotAllowedError') offer();
+		});
+	}
+	snap.addEventListener('click', () => {
+		clearTimeout(snapTimer);
+		snap.hidden = true;
+		share(shotFile, false);
+	});
+	window.carpetShot = (b64, name) => {
+		const bin = atob(b64), bytes = new Uint8Array(bin.length);
+		for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+		shotFile = new File([bytes], name, { type: 'image/png' });
+		share(shotFile, true);
+	};
 
 	const releaseAll = () => { rest(); [...held].forEach((name) => set(name, false)); document.querySelectorAll('.on').forEach((el) => el.classList.remove('on')); };
 	document.addEventListener('visibilitychange', releaseAll);

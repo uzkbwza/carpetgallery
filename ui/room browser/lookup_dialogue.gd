@@ -18,12 +18,14 @@ func open(placeholder: String):
 	text_edit.grab_focus.call_deferred()
 	text_edit.grab_click_focus.call_deferred()
 	text_edit.text_submitted.connect(_on_text_edit_text_submitted)
+	TouchStick.typing(text_edit)
 	show()
 	pass
 
 func close():
 	hide()
 	is_open = false
+	TouchStick.typing(null)
 	text_edit.queue_free()
 	pass
 
