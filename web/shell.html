@@ -38,11 +38,10 @@ body.touch #pad > * { pointer-events: auto; }
 #cross i.on { background: var(--on); }
 body.walk #cross, body:not(.walk) #stick { display: none; }
 /* typing room numbers: a number pad where the thumb control was */
-#nums { display: none; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: min(calc(var(--lh) * 0.9), calc(var(--u) * 64)); grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: calc(var(--u) * 1); }
+#nums { display: none; position: absolute; left: 0; right: 0; top: calc(var(--u) * 38 - var(--lh) / 2); height: min(calc(var(--lh) - var(--u) * 21), calc(var(--u) * 64)); grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: calc(var(--u) * 1); }
 #pad #nums b { position: static; font-size: calc(var(--u) * 5); border-radius: calc(var(--u) * 2); }
 #pad #nums [data-t=" "] { grid-column: span 4; }
 body.nums #nums { display: grid; }
-body.nums #close, body.nums #full { display: none; }
 /* typing a name: a real text box, so the phone's own keyboard comes up */
 #name {
 	display: none; position: absolute; left: 50%; top: calc(var(--u) * 4); transform: translateX(-50%);
